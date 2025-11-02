@@ -23,12 +23,15 @@ export default function MemoApp() {
   const [inputText, setInputText] = useState('');
   // showAllEntries: アーカイブを全て表示するかどうか
   const [showAllEntries, setShowAllEntries] = useState(false);
+  // 編集中のメモIDとテキスト
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingText, setEditingText] = useState('');
 
   // useRef: DOMにはたらきかける時などに使う。displayAreaRef.currentでdiv要素にアクセスできる。
   const displayAreaRef = useRef<HTMLDivElement>(null);
 
   // 定数。最近の履歴の最大表示数
-  const RECENT_LIMIT = 7;
+  const RECENT_LIMIT = 4;
 
   // -----------------------------
   // useEffect: 副作用発生時の処理
@@ -71,6 +74,29 @@ export default function MemoApp() {
     setEntries(entries.filter((entry) => entry.id !== id)); // === より !== の方がわかりやすい
   };
 
+  // 編集開始
+  const handleEdit = (id: string, text: string) => {
+    setEditingId(id);
+    setEditingText(text);
+  };
+
+  // 編集保存
+  const handleSaveEdit = () => {
+    if (editingId && editingText.trim()) {
+      setEntries(entries.map(entry => 
+        entry.id === editingId ? { ...entry, text: editingText } : entry
+      ));
+      setEditingId(null);
+      setEditingText('');
+    }
+  };
+
+  // 編集キャンセル
+  const handleCancelEdit = () => {
+    setEditingId(null);
+    setEditingText('');
+  };
+
   // -----------------------------
   // 表示内容の計算（JSのロジックで画面に反映）
   // -----------------------------
@@ -92,7 +118,7 @@ export default function MemoApp() {
           Capture thoughts instantly. No organization needed.
         </p>
         {/* メモアーカイブ切り替えボタン（フラグ反転で表示切り替え） */}
-        <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', width: '100%', marginTop: '0.5rem' }}>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', width: '100%' }}>
           {showAllEntries ? (
             <button
               onClick={() => setShowAllEntries(false)} // ボタン押下でフラグ更新(再レンダリング)
@@ -133,9 +159,9 @@ export default function MemoApp() {
         {/* ---- メモ一覧エリア ---- */}
         <div className={styles.entriesContainer} ref={displayAreaRef}>
           {/* 最近のみ表示ラベル（条件分岐もJS風に書ける） */}
-          {!showAllEntries && entries.length > 0 && (
+          {/*{!showAllEntries && entries.length > 0 && (
             <h2 className={styles.sectionTitle}>RECENT</h2>
-          )}
+          )}*/}
           {/* メモなし状態の分岐 */}
           {displayEntries.length === 0 ? (
             <div className={styles.emptyState}>
@@ -150,30 +176,86 @@ export default function MemoApp() {
               const isOld = !showAllEntries
                 ? false
                 : index < (displayEntries.length - RECENT_LIMIT);
+              const isEditing = editingId === entry.id;
               return (
-                <div 
-                  key={entry.id} // ←コレ重要！
-                  className={`${styles.entryCard} ${isOld ? styles.entryCardOld : styles.entryCardRecent}`}
-                >
-                  <div className={styles.entryHeader}>
-                    {/* メモ本文表示 */}
-                    <p className={styles.entryText}>
-                      {entry.text}
-                    </p>
-                    <div className={styles.entryActions}>
-                      <button
-                        onClick={() => handleDelete(entry.id)}
-                        className={styles.deleteButton}
-                        onMouseEnter={(e) => {
-                          e.currentTarget.style.backgroundColor = '#fee2e2';
-                        }}
-                        onMouseLeave={(e) => {
-                          e.currentTarget.style.backgroundColor = 'transparent';
-                        }}
-                      >
-                        Delete
-                      </button>
+                <div key={entry.id} style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem', width: '100%' }}>
+                  <div 
+                    className={`${styles.entryCard} ${isOld ? styles.entryCardOld : styles.entryCardRecent}`}
+                    style={{ flex: 1 }}
+                  >
+                    <div className={styles.entryHeader}>
+                      {isEditing ? (
+                        <textarea
+                          value={editingText}
+                          onChange={(e) => setEditingText(e.target.value)}
+                          className={styles.textarea}
+                          rows={3}
+                          autoFocus
+                          style={{ width: '100%', minHeight: '60px', border: '1px solid #bfdbfe', borderRadius: '0.25rem', padding: '0.5rem' }}
+                        />
+                      ) : (
+                        <p className={styles.entryText}>
+                          {entry.text}
+                        </p>
+                      )}
                     </div>
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
+                    {isEditing ? (
+                      <>
+                        <button
+                          onClick={handleSaveEdit}
+                          className={styles.editButton}
+                          onMouseEnter={(e) => {
+                            e.currentTarget.style.backgroundColor = '#bfdbfe';
+                          }}
+                          onMouseLeave={(e) => {
+                            e.currentTarget.style.backgroundColor = 'transparent';
+                          }}
+                        >
+                          Save
+                        </button>
+                        <button
+                          onClick={handleCancelEdit}
+                          className={styles.editButton}
+                          onMouseEnter={(e) => {
+                            e.currentTarget.style.backgroundColor = '#fef2f2';
+                          }}
+                          onMouseLeave={(e) => {
+                            e.currentTarget.style.backgroundColor = 'transparent';
+                          }}
+                        >
+                          Cancel
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <button
+                          onClick={() => handleEdit(entry.id, entry.text)}
+                          className={styles.editButton}
+                          onMouseEnter={(e) => {
+                            e.currentTarget.style.backgroundColor = '#f0f9ff';
+                          }}
+                          onMouseLeave={(e) => {
+                            e.currentTarget.style.backgroundColor = 'transparent';
+                          }}
+                        >
+                          Edit
+                        </button>
+                        <button
+                          onClick={() => handleDelete(entry.id)}
+                          className={styles.deleteButton}
+                          onMouseEnter={(e) => {
+                            e.currentTarget.style.backgroundColor = '#fee2e2';
+                          }}
+                          onMouseLeave={(e) => {
+                            e.currentTarget.style.backgroundColor = 'transparent';
+                          }}
+                        >
+                          Delete
+                        </button>
+                      </>
+                    )}
                   </div>
                 </div>
               );
@@ -182,7 +264,7 @@ export default function MemoApp() {
         </div>
 
         {/* アーカイブ件数表示ラベル（最近のみ時） */}
-        {archivedCount > 0 && !showAllEntries && (
+        {/*{archivedCount > 0 && !showAllEntries && (
           <div className={styles.archiveIndicator}>
             <p className={styles.archiveIndicatorText}>
               {archivedCount} older {archivedCount === 1 ? 'entry' : 'entries'} archived
@@ -192,30 +274,32 @@ export default function MemoApp() {
 
         {/* ---- 入力欄&操作 ---- */}
         <div className={styles.inputRow}>
-          <div className={styles.inputCard}>
-            {/* textareaはReactの「制御コンポーネント」なのでvalue/onChangeで状態と同期している */}
-            <textarea
-              value={inputText}
-              onChange={(e) => setInputText(e.target.value)} // 入力するたびinputTextが更新されUIも再描画
-              onKeyDown={handleKeyDown}
-              placeholder="What's on your mind?"
-              className={styles.textarea}
-              rows={3}
-              autoFocus
-            />
-            <div className={styles.inputFooter}>
-              <span className={styles.hint}>
-                Cmd/Ctrl + Enter to save {/* 保存ショートカット説明 */}
-              </span>
-              <button
-                onClick={handleSubmit} // 入力内容をentriesに追加&クリア
-                className={styles.saveButton}
-                onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#2563eb'}
-                onMouseLeave={(e) => e.currentTarget.style.backgroundColor = '#3b82f6'}
-              >
-                Save
-              </button>
+          <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem', width: '100%' }}>
+            <div className={styles.inputCard} style={{ flex: 1 }}>
+              {/* textareaはReactの「制御コンポーネント」なのでvalue/onChangeで状態と同期している */}
+              <textarea
+                value={inputText}
+                onChange={(e) => setInputText(e.target.value)} // 入力するたびinputTextが更新されUIも再描画
+                onKeyDown={handleKeyDown}
+                placeholder="What's on your mind?"
+                className={styles.textarea}
+                rows={3}
+                autoFocus
+              />
+              <div className={styles.inputFooter}>
+                <span className={styles.hint}>
+                  Cmd/Ctrl + Enter to save {/* 保存ショートカット説明 */}
+                </span>
+              </div>
             </div>
+            <button
+              onClick={handleSubmit} // 入力内容をentriesに追加&クリア
+              className={styles.saveButton}
+              onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#bfdbfe'}
+              onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+            >
+              Save
+            </button>
           </div>
         </div>
       </div>
